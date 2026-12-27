@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020">
+<title>Nytherix Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111a2c;--line:#26344d;--muted:#a7b4ca;--blue:#648cff;--green:#35c98a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3260 0,transparent 55%),var(--bg);color:#f5f7fb;font-family:system-ui,Tahoma,Arial;min-height:100vh}
+.wrap{width:min(850px,94%);margin:auto}.top{display:flex;justify-content:space-between;align-items:center;padding:22px 0}.brand{font-weight:900}.brand span{color:var(--blue)}.tag{font-size:12px;color:#b8c9ff;border:1px solid var(--line);border-radius:99px;padding:7px 11px}
+.card{background:linear-gradient(145deg,#141f34,#0e1728);border:1px solid var(--line);border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 18px 55px #0004}
+h1{font-size:25px;margin:5px 0 8px}h2{font-size:18px;margin:0}.muted,.hint{color:var(--muted);font-size:13px;line-height:1.8}
+label{display:block;font-size:13px;margin:15px 0 7px}input{width:100%;padding:13px;background:#091222;border:1px solid #30415e;border-radius:11px;color:white;font:inherit}
+button{border:0;border-radius:11px;padding:12px 14px;background:linear-gradient(100deg,#4777ff,#7958ef);color:white;font:700 14px system-ui;cursor:pointer}button.secondary{background:#263650}button.reject{background:#71364a}button:disabled{opacity:.55}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.actions button{flex:1}.hidden{display:none!important}.status{display:none;padding:12px;border-radius:11px;margin-top:12px;font-size:13px;line-height:1.7}.status.ok{display:block;background:#103b31;color:#a9f5d7}.status.err{display:block;background:#481f2a;color:#ffc4cf}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}.stat{background:#0b1424;border:1px solid var(--line);border-radius:12px;padding:12px}.stat strong{font-size:24px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.application{border:1px solid var(--line);background:#0b1424;border-radius:14px;padding:15px;margin:12px 0}.application p{white-space:pre-wrap;overflow-wrap:anywhere;color:#d0d9e8;font-size:14px;line-height:1.7;margin:8px 0}.application header{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.badge{font-size:11px;border-radius:99px;padding:5px 9px;background:#263650;color:#dbe5ff}.badge.accepted{background:#124936;color:#a9f5d7}.badge.rejected{background:#542637;color:#ffc4cf}.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{flex:1}.empty{text-align:center;padding:24px;color:var(--muted)}footer{text-align:center;color:#71809a;font-size:12px;padding:25px}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand">NYTHERIX<span>.</span> ADMIN</div><div class="tag">PRIVATE DASHBOARD</div></header>
+<section id="login" class="card"><h1>لوحة إدارة المشرفين</h1><p class="muted">سجّل الدخول بحساب الإدارة لمشاهدة الطلبات القادمة من الموقع.</p>
+<label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="admin@example.com">
+<label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password">
+<div class="actions"><button id="loginBtn">تسجيل الدخول</button></div><div id="loginStatus" class="status"></div></section>
+<section id="panel" class="hidden">
+<div class="card"><div class="tools"><div style="flex:1"><h1>طلبات الإشراف</h1><p class="muted">الطلبات الجديدة تظهر هنا. فعّل إشعارات الجهاز من الزر.</p></div><button id="refreshBtn" class="secondary">تحديث</button></div>
+<div class="actions"><button id="notifyBtn" class="secondary">تفعيل إشعارات الجهاز</button><button id="logoutBtn" class="reject">تسجيل الخروج</button></div>
+<div class="stats"><div class="stat"><strong id="total">0</strong><span>كل الطلبات</span></div><div class="stat"><strong id="pending">0</strong><span>قيد المراجعة</span></div><div class="stat"><strong id="accepted">0</strong><span>مقبول</span></div></div>
+<div id="list"><div class="empty">جارٍ تحميل الطلبات...</div></div><div id="panelStatus" class="status"></div></div>
+</section>
+<footer>Nytherix Staff Portal · Admin App</footer></div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+// استخدم نفس بيانات مشروع Supabase الموجودة في الموقع.
+const SUPABASE_URL='YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY='YOUR_SUPABASE_ANON_KEY';
+const configured=SUPABASE_URL.startsWith('https://')&&!SUPABASE_URL.includes('YOUR_')&&!SUPABASE_ANON_KEY.includes('YOUR_');
+const db=configured?createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+const $=id=>document.getElementById(id);let knownIds=new Set();let firstLoad=true;let channel=null;
+function msg(el,t,k){el.textContent=t;el.className='status '+k}
+function safeText(tag,text){const el=document.createElement(tag);el.textContent=text??'';return el}
+async function adminCheck(){const {data:{user}}=await db.auth.getUser();if(!user)return false;const {data,error}=await db.from('profiles').select('role').eq('id',user.id).maybeSingle();if(error||data?.role!=='admin'){await db.auth.signOut();throw new Error('الحساب ده مش مضاف كمدير في قاعدة البيانات.')}return true}
+async function load(){
+ if(!db)throw new Error('لازم تضيف رابط Supabase ومفتاح anon/public في ملف التطبيق.');
+ const {data,error}=await db.from('applications').select('*').order('created_at',{ascending:false});if(error)throw error;
+ const fresh=data.filter(a=>!knownIds.has(a.id));if(!firstLoad&&fresh.length&&'Notification'in window&&Notification.permission==='granted'){new Notification('Nytherix: طلب إشراف جديد',{body:fresh.length===1?'وصل طلب جديد من '+fresh[0].name:'وصلت '+fresh.length+' طلبات جديدة'});}
+ data.forEach(a=>knownIds.add(a.id));firstLoad=false;
+ $('total').textContent=data.length;$('pending').textContent=data.filter(a=>a.status==='pending').length;$('accepted').textContent=data.filter(a=>a.status==='accepted').length;
+ const list=$('list');list.replaceChildren();if(!data.length){list.append(safeText('div','لا توجد طلبات حتى الآن.'));list.className='empty';return}list.className='';
+ for(const a of data){
+  const box=document.createElement('article');box.className='application';const head=document.createElement('header');head.append(safeText('strong',a.name));const badge=safeText('span',a.status==='pending'?'قيد المراجعة':a.status==='accepted'?'مقبول':'مرفوض');badge.className='badge '+a.status;head.append(badge);box.append(head);
+  for(const [k,v] of [['رقم واتساب',a.phone],['العمر',a.age],['الخبرة السابقة',a.experience],['سبب التقديم',a.reason]]){const p=safeText('p',k+': '+v);box.append(p)}
+  const actions=document.createElement('div');actions.className='actions';
+  for(const [status,label,cls] of [['accepted','قبول',''],['rejected','رفض','reject'],['pending','إعادة للمراجعة','secondary']]){const b=safeText('button',label);b.className=cls;b.addEventListener('click',async()=>{b.disabled=true;const {error}=await db.from('applications').update({status}).eq('id',a.id);if(error)msg($('panelStatus'),error.message,'err');else await load();b.disabled=false});actions.append(b)}
+  box.append(actions);list.append(box);
+ }
+}
+async function openPanel(){if(!(await adminCheck()))return;$('login').classList.add('hidden');$('panel').classList.remove('hidden');await load();if(channel)db.removeChannel(channel);channel=db.channel('staff-applications').on('postgres_changes',{event:'INSERT',schema:'public',table:'applications'},()=>load().catch(e=>msg($('panelStatus'),e.message,'err'))).subscribe();setInterval(()=>{if(!document.hidden)load().catch(()=>{})},30000)}
+$('loginBtn').addEventListener('click',async()=>{try{if(!db)throw new Error('أضف بيانات Supabase أولًا.');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw error;await openPanel()}catch(e){msg($('loginStatus'),e.message,'err')}});
+$('refreshBtn').addEventListener('click',()=>load().catch(e=>msg($('panelStatus'),e.message,'err')));
+$('notifyBtn').addEventListener('click',async()=>{if(!('Notification'in window)){msg($('panelStatus'),'المتصفح أو أداة تحويل HTML لا تدعم إشعارات الجهاز.','err');return}const p=await Notification.requestPermission();msg($('panelStatus'),p==='granted'?'تم تفعيل إشعارات الجهاز. افتح التطبيق واسمح بالإشعارات.':'لم يتم السماح بالإشعارات.','ok')});
+$('logoutBtn').addEventListener('click',async()=>{if(channel)db.removeChannel(channel);await db.auth.signOut();$('panel').classList.add('hidden');$('login').classList.remove('hidden')});
+if(db){db.auth.getSession().then(({data})=>{if(data.session)openPanel().catch(e=>msg($('loginStatus'),e.message,'err'))});}
+</script></body></html>
