@@ -12,7 +12,7 @@
     .card{max-width:650px;margin:18px auto 60px;background:linear-gradient(145deg,#141f34,#0e1728);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,34px);box-shadow:0 24px 70px #0005}
     h2{margin:0 0 8px;font-size:22px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px}.field{margin:17px 0}.field label{display:block;font-size:14px;margin-bottom:8px;color:#dce5f5}.field input,.field textarea{width:100%;background:#091222;border:1px solid #30415e;border-radius:12px;padding:14px;color:white;font:inherit;outline:none}.field input:focus,.field textarea:focus{border-color:var(--blue)}textarea{min-height:110px;resize:vertical}
     button{width:100%;border:0;border-radius:12px;padding:14px;background:linear-gradient(100deg,#4777ff,#7958ef);color:white;font:700 15px system-ui;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.note{font-size:12px;color:var(--muted);line-height:1.8;margin-top:14px}.status{display:none;margin-top:16px;padding:13px;border-radius:12px;font-size:14px;line-height:1.7}.status.ok{display:block;background:#103b31;color:#a9f5d7}.status.err{display:block;background:#481f2a;color:#ffc4cf}
-    .admin{margin:0 auto 50px;max-width:650px;border-top:1px solid var(--line);padding-top:22px}.admin summary{color:#9fb4df;cursor:pointer;font-size:13px}.adminbox{padding-top:18px}.hidden{display:none!important}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.application{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:#0b1424}.application p{color:#d0d9e8;white-space:pre-wrap;overflow-wrap:anywhere}.pill{font-size:12px;color:#a9c1ff}.small{font-size:12px;color:var(--muted)}footer{text-align:center;color:#71809a;font-size:12px;padding:20px}
+    footer{text-align:center;color:#71809a;font-size:12px;padding:20px}
   </style>
 </head>
 <body>
@@ -32,18 +32,6 @@
       </form>
       <p class="note">بإرسال الطلب، أنت توافق على استخدام بياناتك لمراجعة طلب الإشراف والتواصل معك بشأنه فقط.</p>
     </main>
-    <section class="admin">
-      <details><summary>دخول الإدارة</summary><div class="adminbox">
-        <div id="loginBox">
-          <p class="small">هذه المنطقة مخصصة لصاحب الموقع. سجّل الدخول بحساب الإدارة الذي تنشئه في Supabase.</p>
-          <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username"></div>
-          <div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password"></div>
-          <button id="loginBtn" type="button">تسجيل الدخول</button>
-        </div>
-        <div id="dashboard" class="hidden"><div class="row"><h2>طلبات المتقدمين</h2><button id="logoutBtn" type="button">تسجيل الخروج</button></div><div id="applications"></div></div>
-        <div id="adminStatus" class="status" role="status"></div>
-      </div></details>
-    </section>
     <footer>© Nytherix Staff Portal · مجتمع أفضل يبدأ بفريق أفضل</footer>
   </div>
   <script type="module">
@@ -65,29 +53,7 @@
       }catch(err){message($('formStatus'),err.message||'تعذر إرسال الطلب. حاول مرة أخرى.','err')}
       finally{btn.disabled=false;btn.textContent='إرسال طلب الإشراف'}
     });
-    $('loginBtn').addEventListener('click',async()=>{
-      try{if(!supabase)throw new Error('اربط Supabase أولًا.');const {error}=await supabase.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)throw error;await loadDashboard();}
-      catch(err){message($('adminStatus'),err.message,'err')}
-    });
-    async function loadDashboard(){
-      const {data:{user}}=await supabase.auth.getUser();if(!user)return;
-      const {data:profile,error:profileError}=await supabase.from('profiles').select('role').eq('id',user.id).maybeSingle();
-      if(profileError||profile?.role!=='admin'){await supabase.auth.signOut();throw new Error('هذا الحساب ليس حساب إدارة معتمدًا.')}
-      $('loginBox').classList.add('hidden');$('dashboard').classList.remove('hidden');
-      const {data,error}=await supabase.from('applications').select('*').order('created_at',{ascending:false});
-      if(error)throw error;$('applications').replaceChildren();
-      if(!data.length){$('applications').textContent='لا توجد طلبات حتى الآن.';return}
-      for(const a of data){
-        const card=document.createElement('article');card.className='application';
-        const title=document.createElement('strong');title.textContent=a.name+' · '+a.status;card.append(title);
-        for(const [label,value] of [['واتساب',a.phone],['العمر',a.age],['الخبرة',a.experience],['سبب التقديم',a.reason]]){const p=document.createElement('p');p.textContent=label+': '+value;card.append(p)}
-        const actions=document.createElement('div');actions.className='row';
-        for(const [status,label] of [['accepted','قبول'],['rejected','رفض'],['pending','إعادة للمراجعة']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',async()=>{const {error}=await supabase.from('applications').update({status}).eq('id',a.id);if(error)message($('adminStatus'),error.message,'err');else await loadDashboard()});actions.append(b)}
-        card.append(actions);$('applications').append(card);
-      }
-    }
-    $('logoutBtn').addEventListener('click',async()=>{await supabase.auth.signOut();$('dashboard').classList.add('hidden');$('loginBox').classList.remove('hidden')});
-    if(supabase)supabase.auth.onAuthStateChange(()=>{loadDashboard().catch(err=>message($('adminStatus'),err.message,'err'))});
+
   </script>
 </body>
 </html>
