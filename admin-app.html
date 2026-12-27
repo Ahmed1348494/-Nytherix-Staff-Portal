@@ -39,7 +39,7 @@ const db=configured?createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSe
 const $=id=>document.getElementById(id);let knownIds=new Set();let firstLoad=true;let channel=null;
 function msg(el,t,k){el.textContent=t;el.className='status '+k}
 function safeText(tag,text){const el=document.createElement(tag);el.textContent=text??'';return el}
-async function adminCheck(){const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw new Error('تعذر قراءة جلسة الدخول: '+authError.message);if(!user)throw new Error('مفيش جلسة دخول. سجّل الدخول من جديد.');const {data,isError}=await db.rpc('is_current_user_admin');if(isError)throw new Error('تعذر التحقق من صلاحية المدير: '+isError.message);if(data!==true)throw new Error('تم تسجيل الدخول، لكن الحساب الحالي ليس مديرًا. معرّف الحساب: '+user.id);return true}
+async function adminCheck(){const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw new Error('تعذر قراءة جلسة الدخول: '+authError.message);if(!user)throw new Error('مفيش جلسة دخول. سجّل الدخول من جديد.');const {data,error}=await db.rpc('is_current_user_admin');if(error)throw new Error('تعذر التحقق من صلاحية المدير: '+error.message);if(data!==true)throw new Error('تم تسجيل الدخول، لكن الحساب الحالي ليس مديرًا. معرّف الحساب: '+user.id);return true}
 async function load(){
  if(!db)throw new Error('لازم تضيف رابط Supabase ومفتاح anon/public في ملف التطبيق.');
  const {data,error}=await db.from('applications').select('*').order('created_at',{ascending:false});if(error)throw error;
